@@ -128,28 +128,35 @@ export default class AutoMathPlugin extends Plugin {
             this.app.workspace.iterateAllLeaves((leaf) => listenTo(leaf.view.containerEl.ownerDocument));
         });
 
-        this.registerEvent(
-            this.app.workspace.on("editor-change", (editor: Editor) => {
-                if (!this.settings.enabled) return;
-                if (!editor) return;
-                if (!this._takeTypedInput()) return;
-                try {
-                    if (this.settings.autoCloseDollar && this._maybeAutoCloseDollar(editor)) return;
-                    if (this.settings.slashFraction && this._maybeSlashFraction(editor)) return;
-                    this._maybeExpand(editor);
-                } catch (e) {
-                    console.error("[Auto Math] expand error", e);
-                }
-                if (this.settings.enablePolyLongDivision) {
-                    void this._maybeComputePolyLongDivision(editor);
-                }
-            })
-        );
+        this.registerEvent(this.app.workspace.on("editor-change", (editor: Editor) => this._onEditorChange(editor)));
 
         this.addSettingTab(new AutoMathSettingsTab(this.app, this));
     }
 
+    /** A change in an editor: after typed input the aids (dollars, //, templates) get their turn. */
+    _onEditorChange(editor: Editor): void {
+        if (!this.settings.enabled) return;
+        if (!editor) return;
+        if (!this._takeTypedInput()) return;
+        // The aids below edit the text, which raises editor-change again at once and resets this flag: keep it now.
+        const composing = this._typedByComposition;
+        try {
+            const changed =
+                (this.settings.autoCloseDollar && this._maybeAutoCloseDollar(editor)) ||
+                (this.settings.slashFraction && this._maybeSlashFraction(editor)) ||
+                this._maybeExpand(editor);
+            if (changed && composing) this._restartInputMethod();
+        } catch (e) {
+            console.error("[Auto Math] expand error", e);
+        }
+        if (this.settings.enablePolyLongDivision) {
+            void this._maybeComputePolyLongDivision(editor);
+        }
+    }
+
     private _lastInput = { type: "", at: 0 };
+    /** The last typed input came from an input method that composes words (the soft keyboard's suggestions). */
+    private _typedByComposition = false;
     private _lastRulesLoadAt = 0;
 
     /** Record the inputType of a browser beforeinput event (typed text vs delete/paste/undo). */
@@ -164,6 +171,7 @@ export default class AutoMathPlugin extends Plugin {
     _takeTypedInput(now: number = Date.now()): boolean {
         const { type, at } = this._lastInput;
         this._lastInput = { type: "", at: 0 };
+        this._typedByComposition = type === "insertCompositionText";
         return /^insert(Text|CompositionText)$/.test(type) && now - at < 500;
     }
 
@@ -473,6 +481,20 @@ export default class AutoMathPlugin extends Plugin {
         return { type: "none" };
     }
 
+    /**
+     * A soft keyboard that suggests words keeps the word being typed as "composing" text. When the plugin changes
+     * that word (a trigger becomes a template), the keyboard still believes the old word is there and puts it back with
+     * the next letter: `\frac{}{}` and `x` give `\frac{fracx}{}`. Losing and regaining focus makes it start over.
+     */
+    _restartInputMethod(): void {
+        const field = activeDocument.activeElement as HTMLElement | null;
+        if (!field?.isContentEditable) return;
+        window.setTimeout(() => {
+            field.blur();
+            field.focus({ preventScroll: true });
+        }, 0);
+    }
+
     /** Tab inside a formula (see tabstops.ts); the capture phase gets it before the editor indents. */
     _onKeyDown(e: KeyboardEvent): void {
         if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
@@ -596,12 +618,12 @@ export default class AutoMathPlugin extends Plugin {
         return true;
     }
 
-    _maybeExpand(editor: Editor) {
+    _maybeExpand(editor: Editor): boolean {
         const cursor = editor.getCursor();
         const lineText = editor.getLine(cursor.line);
 
         // Early exit if cursor at start of line
-        if (cursor.ch === 0) return;
+        if (cursor.ch === 0) return false;
 
         const lastChar = lineText[cursor.ch - 1];
 
@@ -611,20 +633,20 @@ export default class AutoMathPlugin extends Plugin {
         const deferLetters = this.settings.expandOnSpace;
         const typedSpace = deferLetters && lastChar === " ";
         const matchEnd = typedSpace ? cursor.ch - 1 : cursor.ch;
-        if (matchEnd === 0) return;
+        if (matchEnd === 0) return false;
 
         // Quick check - last character must be part of a trigger
         // Valid trigger endings: letters, backslash, ^, _, }
-        if (!typedSpace && !/[a-zA-Z\\^_}]/.test(lastChar)) return;
+        if (!typedSpace && !/[a-zA-Z\\^_}]/.test(lastChar)) return false;
 
         const uptoRaw = lineText.slice(0, matchEnd);
         const upto = normalizeText(uptoRaw);
 
         // Inside \text{...} the text is words, not mathematics: nothing expands there
-        if (insideText(upto, upto.length)) return;
+        if (insideText(upto, upto.length)) return false;
 
         const rules = this._getRules();
-        if (!rules.length) return;
+        if (!rules.length) return false;
 
         for (const rule of rules) {
             const trig = rule.trigger; // already normalised by _mergeRuleLayers
@@ -667,8 +689,10 @@ export default class AutoMathPlugin extends Plugin {
                 console.debug("[Auto Math] matched trigger", trig, "expanded to", expanded);
             }
 
-            return;
+            return true;
         }
+
+        return false;
     }
 
     /**

@@ -466,3 +466,87 @@ describe("loadSettings migration", () => {
         expect(plugin.settings.userRulesJson).toBe(DEFAULT_SETTINGS.userRulesJson);
     });
 });
+
+describe("composing input methods", () => {
+    it("_maybeExpand says whether it changed the text", () => {
+        const plugin = createPlugin();
+        const expanded = new FakeEditor("\\frac", { line: 0, ch: 5 });
+        expect(plugin._maybeExpand(expanded as never)).toBe(true);
+        const plain = new FakeEditor("hello", { line: 0, ch: 5 });
+        expect(plugin._maybeExpand(plain as never)).toBe(false);
+        expect(plain.text()).toBe("hello");
+    });
+
+    it("_takeTypedInput remembers that the keyboard was composing a word", () => {
+        const plugin = createPlugin();
+        const internals = plugin as unknown as { _typedByComposition: boolean };
+        plugin._noteInput("insertCompositionText", 1000);
+        expect(plugin._takeTypedInput(1100)).toBe(true);
+        expect(internals._typedByComposition).toBe(true);
+        plugin._noteInput("insertText", 2000);
+        expect(plugin._takeTypedInput(2100)).toBe(true);
+        expect(internals._typedByComposition).toBe(false);
+        plugin._noteInput("deleteContentBackward", 3000);
+        expect(plugin._takeTypedInput(3100)).toBe(false);
+    });
+});
+
+describe("_onEditorChange with a composing keyboard", () => {
+    /** An editor that, like Obsidian, raises editor-change again at once when the text is edited from code. */
+    class EchoingEditor extends FakeEditor {
+        onChange: () => void = () => undefined;
+        override replaceRange(text: string, from: { line: number; ch: number }, to?: { line: number; ch: number }): void {
+            super.replaceRange(text, from, to);
+            this.onChange();
+        }
+    }
+
+    function setup(typed: string) {
+        const plugin = createPlugin();
+        let restarts = 0;
+        plugin._restartInputMethod = () => {
+            restarts++;
+        };
+        const editor = new EchoingEditor(typed, { line: 0, ch: typed.length });
+        // what the browser does: beforeinput first, then the change event; our own edit raises one more change event
+        editor.onChange = () => plugin._onEditorChange(editor as never);
+        return { plugin, editor, restarts: () => restarts };
+    }
+
+    it("restarts the input method once after an expansion made while a word was being composed", () => {
+        const { plugin, editor, restarts } = setup("\\frac");
+        plugin._noteInput("insertCompositionText");
+        plugin._onEditorChange(editor as never);
+        expect(editor.text()).toBe("\\frac{}{}");
+        expect(restarts()).toBe(1);
+    });
+
+    it("does not restart it for plain typed text, nor when nothing changed", () => {
+        const plain = setup("\\frac");
+        plain.plugin._noteInput("insertText");
+        plain.plugin._onEditorChange(plain.editor as never);
+        expect(plain.editor.text()).toBe("\\frac{}{}");
+        expect(plain.restarts()).toBe(0);
+
+        const nothing = setup("hello");
+        nothing.plugin._noteInput("insertCompositionText");
+        nothing.plugin._onEditorChange(nothing.editor as never);
+        expect(nothing.restarts()).toBe(0);
+    });
+
+    it("also restarts it after the dollar and slash aids", () => {
+        const dollar = setup("$x");
+        dollar.plugin.settings.autoCloseDollar = true;
+        dollar.plugin._noteInput("insertCompositionText");
+        dollar.plugin._onEditorChange(dollar.editor as never);
+        expect(dollar.editor.text()).toBe("$x$");
+        expect(dollar.restarts()).toBe(1);
+
+        const slash = setup("$a//");
+        slash.plugin.settings.slashFraction = true;
+        slash.plugin._noteInput("insertCompositionText");
+        slash.plugin._onEditorChange(slash.editor as never);
+        expect(slash.editor.text()).toBe("$\\frac{a}{}");
+        expect(slash.restarts()).toBe(1);
+    });
+});
