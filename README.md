@@ -19,6 +19,8 @@ It's like a mini _LaTeX auto-completion engine_ — lightweight, fast, and entir
 
 - 🔹 **Auto-close dollars** – optional: type one `$` and the first character of a formula, and the closing `$` is added (`$x` becomes `$x$`); `$$` and a space on an empty line opens a display block (disabled by default).
 
+- 🔹 **Formula check** – the command *Check formulas in note* lists the formulas that do not typeset, says what is wrong (an unclosed `{`, a stray `}`, a `\begin` without `\end`, a misspelt command) and offers a one-click fix only when the formula typesets with it.
+
 - 🔹 **Multiline templates** – environments like `\align` expand across multiple lines with proper formatting.
 
 - 🔹 **Custom rule file** – your additions and overrides live in `.obsidian/plugins/auto-math/rules.json` (user-editable), layered on top of the built-in pack — you only need to list what you've changed, not the whole pack.
@@ -170,6 +172,8 @@ Open **Settings → Auto Math** to customise:
 - **Expand on space** – a trigger ending in a letter expands when you press space after it (the space is consumed), instead of at once. This lets you type longer commands such as `\textbf` without `\text` expanding first. Triggers ending in a symbol, like `\lim_`, still expand immediately. Disabled by default.
 
 - **Auto-close dollars** – a `$` followed by the first character of a formula adds the closing `$` and leaves the cursor before it, so `$x` becomes `$x$`. Typing `$` at the end steps over the closing one. `$$` and a space on an empty line opens a display block (`$$`, an empty line, `$$`) with the cursor inside. Prices (`$5`), an escaped `\$`, a `$` after a letter or digit, and anything inside a `$$` block are left as typed. Disabled by default.
+
+- **Check formulas in note** (command palette) – opens a list of the formulas of the current note that Obsidian cannot typeset, with the line, the reason and, where the fix is clear, a button for it (close the brace, add the missing `\end{...}`, change `\farc` to `\frac`, and so on). *Go to* selects the formula in the note. Formulas in code are not checked.
 
 - **Reload / Create / Open** – reload or open your external rules file.
 

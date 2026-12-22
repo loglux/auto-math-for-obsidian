@@ -60,6 +60,14 @@ const typeText = async (t) => {
 	for (const ch of t) await typeChar(ch);
 	await sleep(150);
 };
+const closeModals = async () => {
+	// the modal has no close button in the DOM: Escape closes the topmost one
+	for (let i = 0; i < 12 && (await s.ev('document.querySelectorAll(".modal").length')) > 0; i++) {
+		await s.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+		await s.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+		await sleep(250);
+	}
+};
 const clearDoc = () =>
 	s.ev('(()=>{const e=window.__qa.leaf.view.editor;e.cm.dispatch({changes:{from:0,to:e.cm.state.doc.length,insert:""}});e.cm.focus();})()');
 const doc = () => s.ev('window.__qa.leaf.view.editor.getValue()');
@@ -67,6 +75,7 @@ const cursor = () => s.ev('JSON.stringify(window.__qa.leaf.view.editor.getCursor
 
 try {
 	if (await s.ev('!!app.vault.getAbstractFileByPath("auto-math-qa-scratch.md")')) throw new Error('scratch note already exists');
+	await closeModals();
 	await s.ev(`(async()=>{
 		await app.plugins.loadManifests();
 		if (app.plugins.enabledPlugins.has("auto-math")) await app.plugins.disablePlugin("auto-math");
@@ -138,6 +147,25 @@ try {
 	await typeText('$x');
 	check('autoCloseDollar off: $x is left alone', (await doc()) === '$x', JSON.stringify(await doc()));
 
+	// Formula check: the command lists what MathJax cannot typeset, a fix button repairs it, good formulas are left alone
+	await clearDoc();
+	await s.ev('window.__qa.leaf.view.editor.setValue("ok $\\\\frac{a}{b}$ and $\\\\text{привет}$ and $\\\\mathscr{A}$\\nbad $\\\\farc{a}{b}$ and $\\\\sqrt{x+1$")');
+	await s.ev('app.workspace.setActiveLeaf(window.__qa.leaf, { focus: true })');
+	await sleep(300);
+	await s.ev('app.commands.executeCommandById("auto-math:check-formulas")');
+	await sleep(1000);
+	const modalRows = () =>
+		s.ev(`(()=>{const m=[...document.querySelectorAll(".modal")].pop();return JSON.stringify([...m.querySelectorAll(".setting-item:not(.setting-item-heading)")].map(r=>({name:r.querySelector(".setting-item-name").textContent,buttons:[...r.querySelectorAll("button")].map(b=>b.textContent)})))})()`).then(JSON.parse);
+	let rows = await modalRows();
+	check('formula check: only the 2 broken formulas listed', rows.length === 2, JSON.stringify(rows));
+	check('formula check: typo gets a fix', rows[0]?.buttons.includes('Change \\farc to \\frac'), JSON.stringify(rows[0]));
+	await s.ev(`[...[...document.querySelectorAll(".modal")].pop().querySelectorAll("button")].find(b=>b.textContent==="Change \\\\farc to \\\\frac").click()`);
+	await sleep(400);
+	check('formula check: the fix is applied to the note', (await doc()).includes('bad $\\frac{a}{b}$'), JSON.stringify(await doc()));
+	rows = await modalRows();
+	check('formula check: list is rechecked', rows.length === 1, JSON.stringify(rows));
+	await closeModals();
+
 	// Live reload of the external rules file
 	const rulesPath = await s.ev('app.plugins.plugins["auto-math"].getFullRulesPath()');
 	const hadRules = await s.ev(`app.vault.adapter.exists(${JSON.stringify(rulesPath)})`);
@@ -168,6 +196,7 @@ try {
 } catch (e) {
 	check('script ran without errors', false, String(e));
 } finally {
+	await closeModals().catch(() => {});
 	await s
 		.ev(`(async()=>{try{window.__qa.leaf.detach();await app.vault.trash(window.__qa.f, false);}catch(e){} delete window.__qa;})()`)
 		.catch(() => {});

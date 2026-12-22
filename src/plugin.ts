@@ -5,6 +5,8 @@ import { DEFAULT_RULES } from "./rules";
 import { DEFAULT_SETTINGS, SMART_LIMIT_OPERATORS } from "./constants";
 import { normalizeText, parsePolyLongDivCall } from "./utils";
 import { dollarEdit } from "./dollar";
+import { COMMON_COMMANDS } from "./formula-check";
+import { FormulaCheckModal, makeMathJaxJudge } from "./formula-modal";
 import { AutoMathSettingsTab } from "./settings";
 
 export default class AutoMathPlugin extends Plugin {
@@ -61,6 +63,14 @@ export default class AutoMathPlugin extends Plugin {
             callback: () => {
                 console.debug("[Auto Math] active rules:", this._getRules());
                 new Notice(`Dumped ${this._getRules().length} rules to console`);
+            },
+        });
+
+        this.addCommand({
+            id: "check-formulas",
+            name: "Check formulas in note",
+            editorCallback: (editor: Editor) => {
+                void this._checkFormulas(editor);
             },
         });
 
@@ -456,6 +466,22 @@ export default class AutoMathPlugin extends Plugin {
         }
 
         return { type: "none" };
+    }
+
+    /** Opens the formula check for the note in `editor` (formulas MathJax cannot typeset, with fixes). */
+    async _checkFormulas(editor: Editor): Promise<void> {
+        try {
+            const judge = await makeMathJaxJudge();
+            // the names a misspelt command is compared with: the common ones and the triggers of the rules
+            const names = new Set(COMMON_COMMANDS);
+            for (const rule of this._getRules()) {
+                if (/^\\[A-Za-z]+$/.test(rule.trigger)) names.add(rule.trigger.slice(1));
+            }
+            new FormulaCheckModal(this.app, editor, judge, [...names]).open();
+        } catch (e) {
+            console.error("[Auto Math] formula check failed", e);
+            new Notice("Could not check the formulas (see console)");
+        }
     }
 
     /**
