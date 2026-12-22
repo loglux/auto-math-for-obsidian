@@ -68,6 +68,11 @@ export class AutoMathSettingsTab extends PluginSettingTab {
                 render: (setting) => this._configureAutoCloseDollarToggle(setting),
             },
             {
+                name: "Tab through gaps",
+                desc: "Inside a formula, the tab key moves to the next empty {} or [], the next cell of a matrix or align block, or out of the bracket, instead of indenting.",
+                render: (setting) => this._configureTabThroughGapsToggle(setting),
+            },
+            {
                 name: "Maxima converter (beta)",
                 desc: "Adds a \"Copy as Maxima\" item to the editor's right-click menu when text is selected. Experimental - covers common expressions (fractions, roots, trig, integrals, sums, limits); complex or unusual LaTeX may not convert cleanly.",
                 render: (setting) => this._configureMaximaConverterToggle(setting),
@@ -226,6 +231,22 @@ export class AutoMathSettingsTab extends PluginSettingTab {
                     .setValue(this.plugin.settings.autoCloseDollar)
                     .onChange(async (v) => {
                         this.plugin.settings.autoCloseDollar = v;
+                        await this.plugin.saveSettings();
+                    })
+            );
+    }
+
+    private _configureTabThroughGapsToggle(setting: Setting): void {
+        setting
+            .setName("Tab through gaps")
+            .setDesc(
+                "Inside a formula, the tab key moves to the next empty {} or [], the next cell of a matrix or align block, or out of the bracket, instead of indenting."
+            )
+            .addToggle((t) =>
+                t
+                    .setValue(this.plugin.settings.tabThroughGaps)
+                    .onChange(async (v) => {
+                        this.plugin.settings.tabThroughGaps = v;
                         await this.plugin.saveSettings();
                     })
             );

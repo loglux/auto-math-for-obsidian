@@ -7,6 +7,8 @@ import { normalizeText, parsePolyLongDivCall } from "./utils";
 import { dollarEdit } from "./dollar";
 import { COMMON_COMMANDS } from "./formula-check";
 import { FormulaCheckModal, makeMathJaxJudge } from "./formula-modal";
+import { findFormulas } from "./formula-check";
+import { tabTarget } from "./tabstops";
 import { AutoMathSettingsTab } from "./settings";
 
 export default class AutoMathPlugin extends Plugin {
@@ -117,6 +119,7 @@ export default class AutoMathPlugin extends Plugin {
             if (listened.has(doc)) return;
             listened.add(doc);
             this.registerDomEvent(doc, "beforeinput", (e: InputEvent) => this._noteInput(e.inputType), true);
+            this.registerDomEvent(doc, "keydown", (e: KeyboardEvent) => this._onKeyDown(e), true);
         };
         listenTo(document);
         this.registerEvent(this.app.workspace.on("window-open", (_win, win) => listenTo(win.document)));
@@ -466,6 +469,49 @@ export default class AutoMathPlugin extends Plugin {
         }
 
         return { type: "none" };
+    }
+
+    /** Tab inside a formula (see tabstops.ts); the capture phase gets it before the editor indents. */
+    _onKeyDown(e: KeyboardEvent): void {
+        if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+        if (!this.settings.enabled || !this.settings.tabThroughGaps) return;
+        const target = e.target as HTMLElement | null;
+        if (!target?.closest?.(".cm-content")) return;
+        // a suggestion popup takes Tab itself
+        if (target.ownerDocument.querySelector(".suggestion-container")) return;
+        const editor = this._editorContaining(target);
+        if (!editor || editor.somethingSelected()) return;
+        try {
+            if (this._tabJump(editor)) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        } catch (err) {
+            console.error("[Auto Math] tab jump error", err);
+        }
+    }
+
+    /** The editor of the open note whose view holds `target` (the element a key went to), or null. */
+    _editorContaining(target: HTMLElement): Editor | null {
+        const found: Editor[] = [];
+        this.app.workspace.iterateAllLeaves((leaf) => {
+            const view = leaf.view as unknown as { editor?: Editor; containerEl?: HTMLElement };
+            if (found.length === 0 && view.editor && view.containerEl?.contains(target)) found.push(view.editor);
+        });
+        return found[0] ?? null;
+    }
+
+    /** Moves the cursor to where Tab goes in the formula it stands in. False when it is in none or has nowhere to go. */
+    _tabJump(editor: Editor): boolean {
+        const offset = editor.posToOffset(editor.getCursor());
+        const formula = findFormulas(editor.getValue()).find((f) => offset >= f.from && offset <= f.to);
+        if (!formula) return false;
+        const inside = tabTarget(formula.latex, offset - formula.from);
+        // nowhere left in an inline formula: out past its closing $; a block keeps Tab as it is
+        const target = inside !== null ? formula.from + inside : formula.display ? null : formula.to + 1;
+        if (target === null) return false;
+        editor.setCursor(editor.offsetToPos(target));
+        return true;
     }
 
     /** Opens the formula check for the note in `editor` (formulas MathJax cannot typeset, with fixes). */

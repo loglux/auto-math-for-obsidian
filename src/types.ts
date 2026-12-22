@@ -49,6 +49,11 @@ export interface AutoMathSettings {
      * and `$$` plus a space on an empty line opens a display block. Off by default.
      */
     autoCloseDollar: boolean;
+    /**
+     * Tab inside a formula goes to the next empty gap ({} or []), the next cell of
+     * an environment, or out of the group, instead of indenting. Off by default.
+     */
+    tabThroughGaps: boolean;
     maxScanLines: number;
     /**
      * Experimental: adds a "Copy as Maxima" item to the editor context menu

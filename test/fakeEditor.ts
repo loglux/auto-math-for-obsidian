@@ -48,6 +48,31 @@ export class FakeEditor {
         this.lines.splice(from.line, (to ?? from).line - from.line + 1, ...inserted);
     }
 
+    getValue(): string {
+        return this.lines.join("\n");
+    }
+
+    somethingSelected(): boolean {
+        return false;
+    }
+
+    posToOffset(pos: Pos): number {
+        let offset = 0;
+        for (let i = 0; i < pos.line; i++) offset += (this.lines[i]?.length ?? 0) + 1;
+        return offset + pos.ch;
+    }
+
+    offsetToPos(offset: number): Pos {
+        let rest = offset;
+        for (let line = 0; line < this.lines.length; line++) {
+            const length = this.lines[line].length;
+            if (rest <= length) return { line, ch: rest };
+            rest -= length + 1;
+        }
+        const last = this.lines.length - 1;
+        return { line: last, ch: this.lines[last].length };
+    }
+
     text(): string {
         return this.lines.join("\n");
     }

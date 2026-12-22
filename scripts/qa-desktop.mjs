@@ -147,6 +147,33 @@ try {
 	await typeText('$x');
 	check('autoCloseDollar off: $x is left alone', (await doc()) === '$x', JSON.stringify(await doc()));
 
+	// Tab through gaps: the real Tab key moves the cursor inside formulas; with the setting off it indents as before
+	const pressTab = async () => {
+		await s.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+		await s.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+		await sleep(150);
+	};
+	const putCursor = (text, line, ch) =>
+		s.ev(`(()=>{const e=window.__qa.leaf.view.editor;e.setValue(${JSON.stringify(text)});e.setCursor({line:${line},ch:${ch}});e.cm.focus();})()`);
+	await s.ev('window.__qa.oldTab = app.plugins.plugins["auto-math"].settings.tabThroughGaps; app.plugins.plugins["auto-math"].settings.tabThroughGaps = true');
+	const gapText = '$\\frac{}{}$ end';
+	await putCursor(gapText, 0, 7);
+	await pressTab();
+	check('tabThroughGaps: Tab goes to the next gap', (await cursor()) === JSON.stringify({ line: 0, ch: 9 }) && (await doc()) === gapText, (await cursor()) + JSON.stringify(await doc()));
+	await pressTab();
+	check('tabThroughGaps: then out of the group', (await cursor()) === JSON.stringify({ line: 0, ch: 10 }), await cursor());
+	await pressTab();
+	check('tabThroughGaps: then out of the formula', (await cursor()) === JSON.stringify({ line: 0, ch: 11 }) && (await doc()) === gapText, (await cursor()) + JSON.stringify(await doc()));
+	const matrixText = '$$\n\\begin{pmatrix}\n1 &  \\\\\n & \n\\end{pmatrix}\n$$';
+	await putCursor(matrixText, 2, 1);
+	await pressTab();
+	check('tabThroughGaps: Tab walks a matrix cell', (await cursor()) === JSON.stringify({ line: 2, ch: 4 }) && (await doc()) === matrixText, (await cursor()) + JSON.stringify(await doc()));
+	await s.ev('app.plugins.plugins["auto-math"].settings.tabThroughGaps = false');
+	await putCursor(gapText, 0, 7);
+	await pressTab();
+	check('tabThroughGaps off: Tab still indents', (await doc()) !== gapText, JSON.stringify(await doc()));
+	await s.ev('app.plugins.plugins["auto-math"].settings.tabThroughGaps = window.__qa.oldTab');
+
 	// Formula check: the command lists what MathJax cannot typeset, a fix button repairs it, good formulas are left alone
 	await clearDoc();
 	await s.ev('window.__qa.leaf.view.editor.setValue("ok $\\\\frac{a}{b}$ and $\\\\text{привет}$ and $\\\\mathscr{A}$\\nbad $\\\\farc{a}{b}$ and $\\\\sqrt{x+1$")');
@@ -187,11 +214,12 @@ try {
 		await new Promise((r) => setTimeout(r, 600));
 		const text = app.setting.activeTab?.containerEl?.textContent ?? "";
 		app.setting.close();
-		return JSON.stringify({ expandOnSpace: text.includes("Expand on space"), autoCloseDollar: text.includes("Auto-close dollars"), smartLimits: text.includes("Smart limits"), editor: text.includes("Custom rules editor") });
+		return JSON.stringify({ expandOnSpace: text.includes("Expand on space"), autoCloseDollar: text.includes("Auto-close dollars"), tabThroughGaps: text.includes("Tab through gaps"), smartLimits: text.includes("Smart limits"), editor: text.includes("Custom rules editor") });
 	})()`);
 	const t = JSON.parse(tab);
 	check('settings tab shows Expand on space', t.expandOnSpace, tab);
 	check('settings tab shows Auto-close dollars', t.autoCloseDollar, tab);
+	check('settings tab shows Tab through gaps', t.tabThroughGaps, tab);
 	check('settings tab shows the rules editor', t.editor && t.smartLimits, tab);
 } catch (e) {
 	check('script ran without errors', false, String(e));

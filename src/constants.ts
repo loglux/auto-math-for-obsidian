@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: AutoMathSettings = {
     smartLimits: false, // disabled by default - enable in settings if needed
     expandOnSpace: false, // off by default - expand as soon as the trigger is typed
     autoCloseDollar: false, // off by default - the user types both dollars
+    tabThroughGaps: false, // off by default - Tab keeps indenting
     maxScanLines: 50, // maximum lines to scan for multiline $$...$$ blocks
     enableMaximaConverter: false, // experimental - off by default
     enablePolyLongDivision: false, // experimental - off by default
