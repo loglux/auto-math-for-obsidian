@@ -63,6 +63,11 @@ export class AutoMathSettingsTab extends PluginSettingTab {
                 render: (setting) => this._configureExpandOnSpaceToggle(setting),
             },
             {
+                name: "Auto-close dollars",
+                desc: "Type one $ to start a formula and its closing $ is added after the first character. Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block.",
+                render: (setting) => this._configureAutoCloseDollarToggle(setting),
+            },
+            {
                 name: "Maxima converter (beta)",
                 desc: "Adds a \"Copy as Maxima\" item to the editor's right-click menu when text is selected. Experimental - covers common expressions (fractions, roots, trig, integrals, sums, limits); complex or unusual LaTeX may not convert cleanly.",
                 render: (setting) => this._configureMaximaConverterToggle(setting),
@@ -205,6 +210,22 @@ export class AutoMathSettingsTab extends PluginSettingTab {
                     .setValue(this.plugin.settings.expandOnSpace)
                     .onChange(async (v) => {
                         this.plugin.settings.expandOnSpace = v;
+                        await this.plugin.saveSettings();
+                    })
+            );
+    }
+
+    private _configureAutoCloseDollarToggle(setting: Setting): void {
+        setting
+            .setName("Auto-close dollars")
+            .setDesc(
+                "Type one $ to start a formula and its closing $ is added after the first character. Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block."
+            )
+            .addToggle((t) =>
+                t
+                    .setValue(this.plugin.settings.autoCloseDollar)
+                    .onChange(async (v) => {
+                        this.plugin.settings.autoCloseDollar = v;
                         await this.plugin.saveSettings();
                     })
             );

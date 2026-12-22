@@ -116,6 +116,28 @@ try {
 	check('expandOnSpace: \\text + space expands', (await doc()) === '\\text{}', JSON.stringify(await doc()));
 	await s.ev('app.plugins.plugins["auto-math"].settings.expandOnSpace = window.__qa.old');
 
+	// Auto-close dollars: one $ starts a formula, a second $ steps over the closer, "$$ " opens a block
+	await s.ev('window.__qa.oldDollar = app.plugins.plugins["auto-math"].settings.autoCloseDollar; app.plugins.plugins["auto-math"].settings.autoCloseDollar = true');
+	await clearDoc();
+	await typeText('$x+y');
+	check('autoCloseDollar: $x closes the formula', (await doc()) === '$x+y$', JSON.stringify(await doc()));
+	check('autoCloseDollar: cursor stays inside', (await cursor()) === JSON.stringify({ line: 0, ch: 4 }), await cursor());
+	await typeText('$ ok');
+	check('autoCloseDollar: $ steps over the closer', (await doc()) === '$x+y$ ok', JSON.stringify(await doc()));
+	await clearDoc();
+	await typeText('costs $5');
+	check('autoCloseDollar: a price stays as typed', (await doc()) === 'costs $5', JSON.stringify(await doc()));
+	await clearDoc();
+	await typeText('$$ a');
+	check('autoCloseDollar: $$ and space opens a block', (await doc()) === '$$\na\n$$', JSON.stringify(await doc()));
+	await clearDoc();
+	await typeText('$\\frac');
+	check('autoCloseDollar: a trigger expands inside the formula', (await doc()) === '$\\frac{}{}$', JSON.stringify(await doc()));
+	await s.ev('app.plugins.plugins["auto-math"].settings.autoCloseDollar = window.__qa.oldDollar');
+	await clearDoc();
+	await typeText('$x');
+	check('autoCloseDollar off: $x is left alone', (await doc()) === '$x', JSON.stringify(await doc()));
+
 	// Live reload of the external rules file
 	const rulesPath = await s.ev('app.plugins.plugins["auto-math"].getFullRulesPath()');
 	const hadRules = await s.ev(`app.vault.adapter.exists(${JSON.stringify(rulesPath)})`);
@@ -137,16 +159,17 @@ try {
 		await new Promise((r) => setTimeout(r, 600));
 		const text = app.setting.activeTab?.containerEl?.textContent ?? "";
 		app.setting.close();
-		return JSON.stringify({ expandOnSpace: text.includes("Expand on space"), smartLimits: text.includes("Smart limits"), editor: text.includes("Custom rules editor") });
+		return JSON.stringify({ expandOnSpace: text.includes("Expand on space"), autoCloseDollar: text.includes("Auto-close dollars"), smartLimits: text.includes("Smart limits"), editor: text.includes("Custom rules editor") });
 	})()`);
 	const t = JSON.parse(tab);
 	check('settings tab shows Expand on space', t.expandOnSpace, tab);
+	check('settings tab shows Auto-close dollars', t.autoCloseDollar, tab);
 	check('settings tab shows the rules editor', t.editor && t.smartLimits, tab);
 } catch (e) {
 	check('script ran without errors', false, String(e));
 } finally {
 	await s
-		.ev(`(async()=>{try{window.__qa.leaf.detach();await app.fileManager.trashFile(window.__qa.f);}catch(e){} delete window.__qa;})()`)
+		.ev(`(async()=>{try{window.__qa.leaf.detach();await app.vault.trash(window.__qa.f, false);}catch(e){} delete window.__qa;})()`)
 		.catch(() => {});
 	console.log('scratch note removed: ' + (await s.ev('!app.vault.getAbstractFileByPath("auto-math-qa-scratch.md")')));
 	s.ws.close();

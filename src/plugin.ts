@@ -4,6 +4,7 @@ import type { Rule, MathContext, AutoMathSettings } from "./types";
 import { DEFAULT_RULES } from "./rules";
 import { DEFAULT_SETTINGS, SMART_LIMIT_OPERATORS } from "./constants";
 import { normalizeText, parsePolyLongDivCall } from "./utils";
+import { dollarEdit } from "./dollar";
 import { AutoMathSettingsTab } from "./settings";
 
 export default class AutoMathPlugin extends Plugin {
@@ -119,6 +120,7 @@ export default class AutoMathPlugin extends Plugin {
                 if (!editor) return;
                 if (!this._takeTypedInput()) return;
                 try {
+                    if (this.settings.autoCloseDollar && this._maybeAutoCloseDollar(editor)) return;
                     this._maybeExpand(editor);
                 } catch (e) {
                     console.error("[Auto Math] expand error", e);
@@ -454,6 +456,33 @@ export default class AutoMathPlugin extends Plugin {
         }
 
         return { type: "none" };
+    }
+
+    /**
+     * Dollar aids (see dollar.ts) after a typed character. Returns true when it
+     * changed the text, so no trigger expansion follows in the same step.
+     */
+    _maybeAutoCloseDollar(editor: Editor): boolean {
+        const cursor = editor.getCursor();
+        const lineText = editor.getLine(cursor.line);
+
+        // A `$$` line above that is still open means a new `$$` line closes it
+        let displayOpenAbove = false;
+        const maxScan = this.settings.maxScanLines || 50;
+        for (let i = cursor.line - 1; i >= Math.max(0, cursor.line - maxScan); i--) {
+            if (editor.getLine(i).trim() === "$$") displayOpenAbove = !displayOpenAbove;
+        }
+        const inDisplay = displayOpenAbove || this._getMathContext(editor, cursor).type === "display";
+
+        const edit = dollarEdit(lineText, cursor.ch, { inDisplay, displayOpenAbove });
+        if (!edit) return false;
+
+        editor.replaceRange(edit.text, { line: cursor.line, ch: edit.from }, { line: cursor.line, ch: edit.to });
+        const inserted = edit.text.slice(0, edit.cursor).split("\n");
+        const line = cursor.line + inserted.length - 1;
+        const ch = (inserted.length === 1 ? edit.from : 0) + inserted[inserted.length - 1].length;
+        editor.setCursor({ line, ch });
+        return true;
     }
 
     _maybeExpand(editor: Editor) {

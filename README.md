@@ -17,6 +17,8 @@ It's like a mini _LaTeX auto-completion engine_ — lightweight, fast, and entir
 
 - 🔹 **Expand on space** – optional: expand a trigger on space, so longer commands like `\textbf` can be typed (disabled by default).
 
+- 🔹 **Auto-close dollars** – optional: type one `$` and the first character of a formula, and the closing `$` is added (`$x` becomes `$x$`); `$$` and a space on an empty line opens a display block (disabled by default).
+
 - 🔹 **Multiline templates** – environments like `\align` expand across multiple lines with proper formatting.
 
 - 🔹 **Custom rule file** – your additions and overrides live in `.obsidian/plugins/auto-math/rules.json` (user-editable), layered on top of the built-in pack — you only need to list what you've changed, not the whole pack.
@@ -166,6 +168,8 @@ Open **Settings → Auto Math** to customise:
 - **Smart Limits** – context‑aware expansions for ∫ (disabled by default, enable in settings if needed).
 
 - **Expand on space** – a trigger ending in a letter expands when you press space after it (the space is consumed), instead of at once. This lets you type longer commands such as `\textbf` without `\text` expanding first. Triggers ending in a symbol, like `\lim_`, still expand immediately. Disabled by default.
+
+- **Auto-close dollars** – a `$` followed by the first character of a formula adds the closing `$` and leaves the cursor before it, so `$x` becomes `$x$`. Typing `$` at the end steps over the closing one. `$$` and a space on an empty line opens a display block (`$$`, an empty line, `$$`) with the cursor inside. Prices (`$5`), an escaped `\$`, a `$` after a letter or digit, and anything inside a `$$` block are left as typed. Disabled by default.
 
 - **Reload / Create / Open** – reload or open your external rules file.
 

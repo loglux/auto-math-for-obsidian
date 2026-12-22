@@ -44,6 +44,11 @@ export interface AutoMathSettings {
      * (the space is consumed) instead of at once. Off by default.
      */
     expandOnSpace: boolean;
+    /**
+     * A `$` and the first character after it close the formula (`$x` becomes `$x$`),
+     * and `$$` plus a space on an empty line opens a display block. Off by default.
+     */
+    autoCloseDollar: boolean;
     maxScanLines: number;
     /**
      * Experimental: adds a "Copy as Maxima" item to the editor context menu
