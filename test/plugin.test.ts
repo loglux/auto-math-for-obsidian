@@ -535,11 +535,11 @@ describe("_onEditorChange with a composing keyboard", () => {
     });
 
     it("also restarts it after the dollar and slash aids", () => {
-        const dollar = setup("$x");
+        const dollar = setup("$ ");
         dollar.plugin.settings.autoCloseDollar = true;
         dollar.plugin._noteInput("insertCompositionText");
         dollar.plugin._onEditorChange(dollar.editor as never);
-        expect(dollar.editor.text()).toBe("$x$");
+        expect(dollar.editor.text()).toBe("$$");
         expect(dollar.restarts()).toBe(1);
 
         const slash = setup("$a//");

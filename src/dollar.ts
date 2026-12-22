@@ -1,9 +1,13 @@
 /**
- * Typing aids for dollar signs, so a formula needs one `$`, not two (the rules are Markulator's):
- *  - `$` and the first character after it close the formula: `$x` becomes `$x$` with the cursor before the new `$`;
+ * Typing aids for dollar signs, so a formula needs one `$`, not two. Only explicit gestures open a formula, so that a
+ * plain `$` followed by anything (a price `$5`, `$HOME`, `$x` in a note about money) stays as typed:
+ *  - `$` and a space make an empty formula `$|$` (the space is the gesture and is not typed): a `$` before a space can
+ *    open nothing, so this meaning conflicts with no other use, and it works for any content, numbers included;
  *  - a `$` typed where the formula is already closed by that `$` steps over it instead of adding another;
  *  - `$$` and a space on an otherwise empty line open a display block with the cursor inside it.
- * A price (`$5`), an escaped `\$`, a `$` after a letter or a digit, and a `$` inside a display block stay as typed.
+ * (Typing `$` over selected text already wraps it in Obsidian itself, so nothing is done for that.)
+ * A price (`$5`), an escaped `\$`, a `$` after a letter or a digit, a `$` inside a display block, and anything in code
+ * (a shell prompt `$ ls`, `$HOME`) stay as typed.
  * The functions work on one line of text and a cursor, so the tests need no editor.
  */
 
@@ -22,8 +26,6 @@ export interface DollarContext {
     displayOpenAbove: boolean;
 }
 
-/** A character that may not follow the opening `$` of a formula: a space, a digit, `$`, or a closing mark. */
-const NOT_A_FIRST_CHARACTER = /[\s\d$.,;:!?)\]}]/;
 /** A character right before the opening `$` that makes it part of a word or a price (`US$y`, `5$`). */
 const GLUED_TO_WORD = /[\\$\p{L}\p{N}]/u;
 
@@ -83,14 +85,48 @@ export function dollarEdit(line: string, ch: number, context: DollarContext): Do
 
     if (typed === " ") {
         const head = /^[\s>]*/.exec(line)?.[0] ?? "";
-        if (context.displayOpenAbove || line.slice(head.length) !== "$$ " || ch !== line.length) return null;
-        return { from: head.length, to: line.length, text: `$$\n${head}\n${head}$$`, cursor: `$$\n${head}`.length };
+        if (!context.displayOpenAbove && line.slice(head.length) === "$$ " && ch === line.length) {
+            return { from: head.length, to: line.length, text: `$$\n${head}\n${head}$$`, cursor: `$$\n${head}`.length };
+        }
+        // `$` and a space: an empty formula with the cursor inside; the space is used up by the gesture
+        if (context.inDisplay || ch < 2 || line[ch - 2] !== "$") return null;
+        const glued = line[ch - 3];
+        if (glued !== undefined && GLUED_TO_WORD.test(glued)) return null;
+        if (inlineOpenAt(line, ch - 2) || hasUnescapedDollar(line.slice(ch))) return null;
+        return { from: ch - 2, to: ch, text: "$$", cursor: 1 };
     }
 
-    // the first character after an opening `$`: the closing `$` follows it
-    if (context.inDisplay || ch < 2 || line[ch - 2] !== "$" || NOT_A_FIRST_CHARACTER.test(typed)) return null;
-    const before = line[ch - 3];
-    if (before !== undefined && GLUED_TO_WORD.test(before)) return null;
-    if (inlineOpenAt(line, ch - 2) || hasUnescapedDollar(line.slice(ch))) return null;
-    return { from: ch, to: ch, text: "$", cursor: 0 };
+    return null;
+}
+
+const FENCE = /^[ \t>]*(`{3,}|~{3,})/;
+
+/**
+ * Whether the position (`line`, `ch`) is in code: inside a fenced block (the lines above and the fence line itself) or
+ * inside a code span in backticks on its own line. A formula must never be made there.
+ */
+export function insideCode(getLine: (n: number) => string, line: number, ch: number): boolean {
+    let fence: string | null = null;
+    for (let i = 0; i <= line; i++) {
+        const mark = FENCE.exec(getLine(i))?.[1];
+        if (fence) {
+            if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+            else if (i === line) return true;
+        } else if (mark) {
+            fence = mark;
+            if (i === line) return true;
+        }
+    }
+    if (fence) return true;
+    const text = getLine(line).slice(0, ch);
+    let open = 0;
+    for (let i = 0; i < text.length; i++) {
+        if (text[i] !== "`") continue;
+        let size = 1;
+        while (text[i + size] === "`") size++;
+        if (open === 0) open = size;
+        else if (open === size) open = 0;
+        i += size - 1;
+    }
+    return open > 0;
 }

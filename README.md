@@ -17,7 +17,7 @@ It's like a mini _LaTeX auto-completion engine_ — lightweight, fast, and entir
 
 - 🔹 **Expand on space** – optional: expand a trigger on space, so longer commands like `\textbf` can be typed (disabled by default).
 
-- 🔹 **Auto-close dollars** – optional: type one `$` and the first character of a formula, and the closing `$` is added (`$x` becomes `$x$`); `$$` and a space on an empty line opens a display block (disabled by default).
+- 🔹 **Auto-close dollars** – optional: type `$` and a space to get an empty formula `$|$` with the cursor inside (it works for any content, numbers included, and a plain `$5` or `$HOME` is never touched); `$$` and a space on an empty line opens a display block (disabled by default).
 
 - 🔹 **Slash makes a fraction** – optional: inside a formula, `(a+b)//` becomes `\frac{a+b}{}` with the cursor in the denominator; with nothing before the slashes you get an empty fraction (disabled by default).
 
@@ -177,7 +177,7 @@ Open **Settings → Auto Math** to customise:
 
 - **Expand on space** – a trigger ending in a letter expands when you press space after it (the space is consumed), instead of at once. This lets you type longer commands such as `\textbf` without `\text` expanding first. Triggers ending in a symbol, like `\lim_`, still expand immediately. Disabled by default.
 
-- **Auto-close dollars** – a `$` followed by the first character of a formula adds the closing `$` and leaves the cursor before it, so `$x` becomes `$x$`. Typing `$` at the end steps over the closing one. `$$` and a space on an empty line opens a display block (`$$`, an empty line, `$$`) with the cursor inside. Prices (`$5`), an escaped `\$`, a `$` after a letter or digit, and anything inside a `$$` block are left as typed. Disabled by default.
+- **Auto-close dollars** – a `$` followed by a space becomes an empty formula with the cursor between two dollars (the space is not typed): `$ ` then `32.3` gives `$32.3$`, `$ ` then `\frac` gives `$\frac{}{}$`. Typing `$` at the end of the formula steps over the closing one. `$$` and a space on an empty line opens a display block (`$$`, an empty line, `$$`) with the cursor inside. Only these gestures open a formula: a plain `$` followed by a letter or a digit (a price `$5`, `$HOME`) stays as typed, and nothing happens in code blocks, code spans, after `\` or a letter, or inside a `$$` block. Selecting text and typing `$` wraps it in a formula; that is Obsidian's own behaviour. Disabled by default.
 
 - **Slash makes a fraction** – inside `$...$` or `$$...$$` (also while the closing `$` is not typed yet), typing `//` takes the number, word, command or bracket group before it as the numerator: `x+12//` gives `x+\frac{12}{}`, `(a+b)//` gives `\frac{a+b}{}`. URLs (`https://`), a third slash, and text inside `\text{...}` are left alone. Disabled by default.
 

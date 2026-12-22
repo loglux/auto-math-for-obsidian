@@ -128,8 +128,8 @@ try {
 	// Auto-close dollars: one $ starts a formula, a second $ steps over the closer, "$$ " opens a block
 	await s.ev('window.__qa.oldDollar = app.plugins.plugins["auto-math"].settings.autoCloseDollar; app.plugins.plugins["auto-math"].settings.autoCloseDollar = true');
 	await clearDoc();
-	await typeText('$x+y');
-	check('autoCloseDollar: $x closes the formula', (await doc()) === '$x+y$', JSON.stringify(await doc()));
+	await typeText('$ x+y');
+	check('autoCloseDollar: $ and a space make a formula to type in', (await doc()) === '$x+y$', JSON.stringify(await doc()));
 	check('autoCloseDollar: cursor stays inside', (await cursor()) === JSON.stringify({ line: 0, ch: 4 }), await cursor());
 	await typeText('$ ok');
 	check('autoCloseDollar: $ steps over the closer', (await doc()) === '$x+y$ ok', JSON.stringify(await doc()));
@@ -140,12 +140,34 @@ try {
 	await typeText('$$ a');
 	check('autoCloseDollar: $$ and space opens a block', (await doc()) === '$$\na\n$$', JSON.stringify(await doc()));
 	await clearDoc();
-	await typeText('$\\frac');
+	await typeText('$ \\frac');
 	check('autoCloseDollar: a trigger expands inside the formula', (await doc()) === '$\\frac{}{}$', JSON.stringify(await doc()));
+	// `$` and a space: an empty formula (works for a formula that begins with a digit); code is left alone
+	await clearDoc();
+	await typeText('$ 3x^2');
+	check('autoCloseDollar: a formula that begins with a digit', (await doc()) === '$3x^2$', JSON.stringify(await doc()));
+	await clearDoc();
+	await typeText('pay $x and $HOME');
+	check('autoCloseDollar: a plain $ and a letter are left as typed', (await doc()) === 'pay $x and $HOME', JSON.stringify(await doc()));
+	const putText = (text, line, ch) =>
+		s.ev(`(()=>{const e=window.__qa.leaf.view.editor;e.setValue(${JSON.stringify(text)});e.setCursor({line:${line},ch:${ch}});e.cm.focus();})()`);
+	await putText('```sh\n', 1, 0);
+	await typeText('echo $HOME');
+	check('autoCloseDollar: $HOME in a code block is left alone', (await doc()) === '```sh\necho $HOME', JSON.stringify(await doc()));
+	await putText('```\n', 1, 0);
+	await typeText('$ ls');
+	check('autoCloseDollar: a shell prompt in a code block is left alone', (await doc()) === '```\n$ ls', JSON.stringify(await doc()));
+	await putText('run `', 0, 5);
+	await typeText('echo $HOME');
+	check('autoCloseDollar: $HOME in a code span is left alone', (await doc()) === 'run `echo $HOME', JSON.stringify(await doc()));
+	// Obsidian itself wraps a selection when `$` is typed over it; the aids must not get in the way
+	await s.ev(`(()=>{const e=window.__qa.leaf.view.editor;e.setValue("the value 32.3 here");e.setSelection({line:0,ch:10},{line:0,ch:14});e.cm.focus();})()`);
+	await typeText('$');
+	check("wrap: Obsidian's own wrapping of a selection still works with the aids on", (await doc()) === 'the value $32.3$ here', JSON.stringify(await doc()));
 	await s.ev('app.plugins.plugins["auto-math"].settings.autoCloseDollar = window.__qa.oldDollar');
 	await clearDoc();
-	await typeText('$x');
-	check('autoCloseDollar off: $x is left alone', (await doc()) === '$x', JSON.stringify(await doc()));
+	await typeText('$ ');
+	check('autoCloseDollar off: $ and a space are left alone', (await doc()) === '$ ', JSON.stringify(await doc()));
 
 	// Tab through gaps: the real Tab key moves the cursor inside formulas; with the setting off it indents as before
 	const pressTab = async () => {

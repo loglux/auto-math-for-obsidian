@@ -4,7 +4,7 @@ import type { Rule, MathContext, AutoMathSettings } from "./types";
 import { DEFAULT_RULES } from "./rules";
 import { DEFAULT_SETTINGS, SMART_LIMIT_OPERATORS } from "./constants";
 import { normalizeText, parsePolyLongDivCall } from "./utils";
-import { dollarEdit, openInlineStart } from "./dollar";
+import { dollarEdit, insideCode, openInlineStart } from "./dollar";
 import { insideText, slashFraction } from "./slash";
 import { COMMON_COMMANDS } from "./formula-check";
 import { FormulaCheckModal, makeMathJaxJudge } from "./formula-modal";
@@ -587,6 +587,7 @@ export default class AutoMathPlugin extends Plugin {
 
         const edit = slashFraction(lineText.slice(origin), cursor.ch - origin);
         if (!edit) return false;
+        if (insideCode((n) => editor.getLine(n), cursor.line, cursor.ch)) return false;
         editor.replaceRange(
             edit.text,
             { line: cursor.line, ch: origin + edit.from },
@@ -609,6 +610,8 @@ export default class AutoMathPlugin extends Plugin {
 
         const edit = dollarEdit(lineText, cursor.ch, { inDisplay, displayOpenAbove });
         if (!edit) return false;
+        // a shell prompt `$ ls` or `$HOME` in code is not a formula: asked only when there is something to undo
+        if (insideCode((n) => editor.getLine(n), cursor.line, cursor.ch)) return false;
 
         editor.replaceRange(edit.text, { line: cursor.line, ch: edit.from }, { line: cursor.line, ch: edit.to });
         const inserted = edit.text.slice(0, edit.cursor).split("\n");

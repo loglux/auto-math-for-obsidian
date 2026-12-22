@@ -64,7 +64,7 @@ export class AutoMathSettingsTab extends PluginSettingTab {
             },
             {
                 name: "Auto-close dollars",
-                desc: "Type one $ to start a formula and its closing $ is added after the first character. Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block.",
+                desc: "A single $ starts a formula: the closing $ is added after the first character, and a $ followed by a space gives an empty formula. Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block. Code is left alone.",
                 render: (setting) => this._configureAutoCloseDollarToggle(setting),
             },
             {
@@ -229,7 +229,7 @@ export class AutoMathSettingsTab extends PluginSettingTab {
         setting
             .setName("Auto-close dollars")
             .setDesc(
-                "Type one $ to start a formula and its closing $ is added after the first character. Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block."
+                "A single $ starts a formula: the closing $ is added after the first character, and a $ followed by a space gives an empty formula. Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block. Code is left alone."
             )
             .addToggle((t) =>
                 t
