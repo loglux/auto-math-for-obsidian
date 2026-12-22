@@ -4,7 +4,8 @@ import type { Rule, MathContext, AutoMathSettings } from "./types";
 import { DEFAULT_RULES } from "./rules";
 import { DEFAULT_SETTINGS, SMART_LIMIT_OPERATORS } from "./constants";
 import { normalizeText, parsePolyLongDivCall } from "./utils";
-import { dollarEdit } from "./dollar";
+import { dollarEdit, openInlineStart } from "./dollar";
+import { insideText, slashFraction } from "./slash";
 import { COMMON_COMMANDS } from "./formula-check";
 import { FormulaCheckModal, makeMathJaxJudge } from "./formula-modal";
 import { findFormulas } from "./formula-check";
@@ -134,6 +135,7 @@ export default class AutoMathPlugin extends Plugin {
                 if (!this._takeTypedInput()) return;
                 try {
                     if (this.settings.autoCloseDollar && this._maybeAutoCloseDollar(editor)) return;
+                    if (this.settings.slashFraction && this._maybeSlashFraction(editor)) return;
                     this._maybeExpand(editor);
                 } catch (e) {
                     console.error("[Auto Math] expand error", e);
@@ -530,6 +532,48 @@ export default class AutoMathPlugin extends Plugin {
         }
     }
 
+    /** Whether a `$$` line above `line` has no closing `$$` yet, so a `$$` line there closes it, not opens one. */
+    _displayOpenAbove(editor: Editor, line: number): boolean {
+        let open = false;
+        const maxScan = this.settings.maxScanLines || 50;
+        for (let i = line - 1; i >= Math.max(0, line - maxScan); i--) {
+            if (editor.getLine(i).trim() === "$$") open = !open;
+        }
+        return open;
+    }
+
+    /**
+     * `//` typed in a formula makes a fraction (see slash.ts). Returns true when it changed the text. The formula may
+     * still be unclosed while it is typed, so an open `$` on the line counts, and so does an open `$$` block above.
+     */
+    _maybeSlashFraction(editor: Editor): boolean {
+        const cursor = editor.getCursor();
+        const lineText = editor.getLine(cursor.line);
+        if (lineText[cursor.ch - 1] !== "/" || lineText[cursor.ch - 2] !== "/") return false;
+
+        // where the LaTeX typed so far starts on this line
+        let origin: number | null = null;
+        if (this._displayOpenAbove(editor, cursor.line)) {
+            origin = 0;
+        } else {
+            const open = openInlineStart(lineText, cursor.ch);
+            // a `$` before a digit or a space is a price or a stray one, not the start of a formula
+            if (open !== null && !/[\s\d]/.test(lineText[open + 1] ?? " ")) origin = open + 1;
+            else if (this._getMathContext(editor, cursor).type !== "none") origin = 0;
+        }
+        if (origin === null) return false;
+
+        const edit = slashFraction(lineText.slice(origin), cursor.ch - origin);
+        if (!edit) return false;
+        editor.replaceRange(
+            edit.text,
+            { line: cursor.line, ch: origin + edit.from },
+            { line: cursor.line, ch: origin + edit.to }
+        );
+        editor.setCursor({ line: cursor.line, ch: origin + edit.from + edit.cursor });
+        return true;
+    }
+
     /**
      * Dollar aids (see dollar.ts) after a typed character. Returns true when it
      * changed the text, so no trigger expansion follows in the same step.
@@ -538,12 +582,7 @@ export default class AutoMathPlugin extends Plugin {
         const cursor = editor.getCursor();
         const lineText = editor.getLine(cursor.line);
 
-        // A `$$` line above that is still open means a new `$$` line closes it
-        let displayOpenAbove = false;
-        const maxScan = this.settings.maxScanLines || 50;
-        for (let i = cursor.line - 1; i >= Math.max(0, cursor.line - maxScan); i--) {
-            if (editor.getLine(i).trim() === "$$") displayOpenAbove = !displayOpenAbove;
-        }
+        const displayOpenAbove = this._displayOpenAbove(editor, cursor.line);
         const inDisplay = displayOpenAbove || this._getMathContext(editor, cursor).type === "display";
 
         const edit = dollarEdit(lineText, cursor.ch, { inDisplay, displayOpenAbove });
@@ -580,6 +619,9 @@ export default class AutoMathPlugin extends Plugin {
 
         const uptoRaw = lineText.slice(0, matchEnd);
         const upto = normalizeText(uptoRaw);
+
+        // Inside \text{...} the text is words, not mathematics: nothing expands there
+        if (insideText(upto, upto.length)) return;
 
         const rules = this._getRules();
         if (!rules.length) return;

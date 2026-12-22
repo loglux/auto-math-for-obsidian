@@ -27,9 +27,12 @@ const NOT_A_FIRST_CHARACTER = /[\s\d$.,;:!?)\]}]/;
 /** A character right before the opening `$` that makes it part of a word or a price (`US$y`, `5$`). */
 const GLUED_TO_WORD = /[\\$\p{L}\p{N}]/u;
 
-/** Whether an inline `$` formula is still open at `end` (counting the `$` characters before it; `$$` and `\$` are not). */
-export function inlineOpenAt(line: string, end: number): boolean {
-    let open = false;
+/**
+ * Where the `$` of an inline formula that is still open at `end` stands, or null (counting the `$` characters before
+ * `end`; `$$` and `\$` are not).
+ */
+export function openInlineStart(line: string, end: number): number | null {
+    let open: number | null = null;
     for (let i = 0; i < end; i++) {
         const c = line[i];
         if (c === "\\") {
@@ -38,11 +41,16 @@ export function inlineOpenAt(line: string, end: number): boolean {
             if (line[i + 1] === "$" && i + 1 < end) {
                 i++;
             } else {
-                open = !open;
+                open = open === null ? i : null;
             }
         }
     }
     return open;
+}
+
+/** Whether an inline `$` formula is still open at `end`. */
+export function inlineOpenAt(line: string, end: number): boolean {
+    return openInlineStart(line, end) !== null;
 }
 
 /** Whether `text` holds a `$` that is not escaped. */

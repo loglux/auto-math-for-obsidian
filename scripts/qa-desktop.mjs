@@ -78,7 +78,7 @@ try {
 	await closeModals();
 	await s.ev(`(async()=>{
 		await app.plugins.loadManifests();
-		if (app.plugins.enabledPlugins.has("auto-math")) await app.plugins.disablePlugin("auto-math");
+		if (app.plugins.plugins["auto-math"]) await app.plugins.disablePlugin("auto-math"); // enabledPlugins is not updated by enablePlugin, so ask for the loaded one
 		await app.plugins.enablePlugin("auto-math");
 		const f = await app.vault.create("auto-math-qa-scratch.md", "");
 		const leaf = app.workspace.getLeaf("tab");
@@ -174,6 +174,24 @@ try {
 	check('tabThroughGaps off: Tab still indents', (await doc()) !== gapText, JSON.stringify(await doc()));
 	await s.ev('app.plugins.plugins["auto-math"].settings.tabThroughGaps = window.__qa.oldTab');
 
+	// Slash makes a fraction: // in a formula, never in a URL; and nothing expands inside \text{...}
+	await s.ev('window.__qa.oldSlash = app.plugins.plugins["auto-math"].settings.slashFraction; app.plugins.plugins["auto-math"].settings.slashFraction = true');
+	await clearDoc();
+	await typeText('$x+(a+b)//');
+	check('slashFraction: (a+b)// becomes a fraction', (await doc()) === '$x+\\frac{a+b}{}', JSON.stringify(await doc()));
+	check('slashFraction: cursor in the denominator', (await cursor()) === JSON.stringify({ line: 0, ch: 14 }), await cursor());
+	await typeText('2');
+	check('slashFraction: typing goes into the denominator', (await doc()) === '$x+\\frac{a+b}{2}', JSON.stringify(await doc()));
+	await clearDoc();
+	await typeText('see https://x.org');
+	check('slashFraction: a URL is left alone', (await doc()) === 'see https://x.org', JSON.stringify(await doc()));
+	await s.ev('app.plugins.plugins["auto-math"].settings.slashFraction = false');
+	await clearDoc();
+	await typeText('$\\text');
+	await typeText('a \\frac');
+	check('inside \\text{} a trigger does not expand', (await doc()) === '$\\text{a \\frac}', JSON.stringify(await doc()));
+	await s.ev('app.plugins.plugins["auto-math"].settings.slashFraction = window.__qa.oldSlash');
+
 	// Formula check: the command lists what MathJax cannot typeset, a fix button repairs it, good formulas are left alone
 	await clearDoc();
 	await s.ev('window.__qa.leaf.view.editor.setValue("ok $\\\\frac{a}{b}$ and $\\\\text{привет}$ and $\\\\mathscr{A}$\\nbad $\\\\farc{a}{b}$ and $\\\\sqrt{x+1$")');
@@ -214,12 +232,13 @@ try {
 		await new Promise((r) => setTimeout(r, 600));
 		const text = app.setting.activeTab?.containerEl?.textContent ?? "";
 		app.setting.close();
-		return JSON.stringify({ expandOnSpace: text.includes("Expand on space"), autoCloseDollar: text.includes("Auto-close dollars"), tabThroughGaps: text.includes("Tab through gaps"), smartLimits: text.includes("Smart limits"), editor: text.includes("Custom rules editor") });
+		return JSON.stringify({ expandOnSpace: text.includes("Expand on space"), autoCloseDollar: text.includes("Auto-close dollars"), tabThroughGaps: text.includes("Tab through gaps"), slashFraction: text.includes("Slash makes a fraction"), smartLimits: text.includes("Smart limits"), editor: text.includes("Custom rules editor") });
 	})()`);
 	const t = JSON.parse(tab);
 	check('settings tab shows Expand on space', t.expandOnSpace, tab);
 	check('settings tab shows Auto-close dollars', t.autoCloseDollar, tab);
 	check('settings tab shows Tab through gaps', t.tabThroughGaps, tab);
+	check('settings tab shows Slash makes a fraction', t.slashFraction, tab);
 	check('settings tab shows the rules editor', t.editor && t.smartLimits, tab);
 } catch (e) {
 	check('script ran without errors', false, String(e));

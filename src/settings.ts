@@ -73,6 +73,11 @@ export class AutoMathSettingsTab extends PluginSettingTab {
                 render: (setting) => this._configureTabThroughGapsToggle(setting),
             },
             {
+                name: "Slash makes a fraction",
+                desc: "Inside a formula, typing a double slash turns the number, word or bracket group before it into the numerator of a fraction and leaves you typing the denominator.",
+                render: (setting) => this._configureSlashFractionToggle(setting),
+            },
+            {
                 name: "Maxima converter (beta)",
                 desc: "Adds a \"Copy as Maxima\" item to the editor's right-click menu when text is selected. Experimental - covers common expressions (fractions, roots, trig, integrals, sums, limits); complex or unusual LaTeX may not convert cleanly.",
                 render: (setting) => this._configureMaximaConverterToggle(setting),
@@ -247,6 +252,22 @@ export class AutoMathSettingsTab extends PluginSettingTab {
                     .setValue(this.plugin.settings.tabThroughGaps)
                     .onChange(async (v) => {
                         this.plugin.settings.tabThroughGaps = v;
+                        await this.plugin.saveSettings();
+                    })
+            );
+    }
+
+    private _configureSlashFractionToggle(setting: Setting): void {
+        setting
+            .setName("Slash makes a fraction")
+            .setDesc(
+                "Inside a formula, typing a double slash turns the number, word or bracket group before it into the numerator of a fraction and leaves you typing the denominator."
+            )
+            .addToggle((t) =>
+                t
+                    .setValue(this.plugin.settings.slashFraction)
+                    .onChange(async (v) => {
+                        this.plugin.settings.slashFraction = v;
                         await this.plugin.saveSettings();
                     })
             );

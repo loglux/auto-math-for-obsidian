@@ -54,6 +54,11 @@ export interface AutoMathSettings {
      * an environment, or out of the group, instead of indenting. Off by default.
      */
     tabThroughGaps: boolean;
+    /**
+     * Inside a formula, typing // turns the number, word or bracket group before it
+     * into the numerator of \frac{}{}. Off by default.
+     */
+    slashFraction: boolean;
     maxScanLines: number;
     /**
      * Experimental: adds a "Copy as Maxima" item to the editor context menu
