@@ -41,6 +41,70 @@ It's like a mini _LaTeX auto-completion engine_ — lightweight, fast, and entir
 
 ---
 
+### 🧭 Using the typing aids and the formula check
+
+Everything below is switched on in **Settings → Auto Math**; the formula check is a command and needs no setting.
+Nothing here changes how the built-in snippets (`\frac`, `\sqrt`, ...) work.
+
+#### Start a formula with one `$`  (setting: *Auto-close dollars*)
+
+| You type | You get |
+|---|---|
+| `$` and a space | `$\|$` - an empty formula, the cursor between the dollars (the space is not typed) |
+| `$` and a space, then `32.3` | `$32.3$` - works for any content, numbers included |
+| `$` at the end of the formula | the cursor steps over the closing `$` and you carry on with text |
+| `$$` and a space on an empty line | a display block: `$$`, an empty line with the cursor, `$$` |
+
+Only these gestures open a formula. A plain `$` followed by a letter or a digit - a price such as `$5`, or `$HOME` - is
+left exactly as you typed it. Nothing happens inside code blocks and code spans, after `\`, after a letter or digit
+(`US$`), or inside a `$$` block. (Selecting text and typing `$` wraps it in a formula; that is Obsidian's own behaviour.)
+
+#### Move through a template with Tab  (setting: *Tab through gaps*)
+
+Templates leave empty gaps. Inside a formula, press Tab to jump to the next one:
+
+1. Type `\frac` - you get `\frac{}{}` with the cursor in the numerator. Type the numerator.
+2. Tab - the cursor jumps into the denominator. Type it.
+3. Tab again - out of the bracket; once more - out of an inline `$...$`, ready for text.
+
+In `\pmatrix`, `\align`, `\cases` and other environments Tab walks the cells: after each `&` and onto the next row
+after `\\`. Elsewhere, with text selected, with Shift, or while a suggestion list is open, Tab does what it always did.
+On-screen keyboards have no Tab key; this is for a physical keyboard.
+
+#### Fractions with `//`  (setting: *Slash makes a fraction*)
+
+Inside a formula type the numerator and then two slashes:
+
+| You type | You get |
+|---|---|
+| `x+12//` | `x+\frac{12}{}` |
+| `(a+b)//` | `\frac{a+b}{}` |
+| `\alpha//` | `\frac{\alpha}{}` |
+| `//` with nothing before it | `\frac{}{}` with the cursor in the numerator |
+
+The cursor lands in the denominator. It works while the formula is still open (you have not typed the closing `$`).
+URLs (`https://`) and the words inside `\text{...}` are left alone.
+
+#### Find broken formulas  (command: *Check formulas in note*)
+
+1. Open a note and run **Auto Math: Check formulas in note** from the command palette (Ctrl/Cmd+P).
+2. A window lists every formula that does not typeset: the line, a plain explanation and, where the fix is clear, a button.
+3. Press the button to apply the fix (the list updates), or *Go to* to select the formula in the note.
+
+It finds, for example, an unclosed `{` (fix: add `}`), a stray `}` (fix: remove it), a `\begin{aligned}` without
+`\end{aligned}` (fix: add it), a `\begin` ended by a different `\end` (fix: make them match), a `\left` without `\right`
+(fix: `\right.`) and a misspelt command such as `\farc` (fix: `\frac`). A fix is offered only if the formula typesets
+with it. Other errors (a misplaced `&`, a double exponent, a missing argument) are explained without a button. Code blocks
+are skipped.
+
+#### Also good to know
+
+- **Words inside `\text{...}`** are never turned into mathematics: triggers do not expand there.
+- **On an Android keyboard that suggests words** the plugin makes the keyboard start the word over after a template is
+  inserted, so `\frac` and then `x` gives `\frac{x}{}`.
+
+---
+
 ### 🆚 How Auto Math Differs from Other Plugins
 
 There are several LaTeX-related plugins available for Obsidian. Here's how Auto Math compares:
