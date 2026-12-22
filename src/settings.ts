@@ -63,19 +63,25 @@ export class AutoMathSettingsTab extends PluginSettingTab {
                 render: (setting) => this._configureExpandOnSpaceToggle(setting),
             },
             {
-                name: "Auto-close dollars",
-                desc: "A single $ starts a formula: the closing $ is added after the first character, and a $ followed by a space gives an empty formula. Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block. Code is left alone.",
-                render: (setting) => this._configureAutoCloseDollarToggle(setting),
-            },
-            {
-                name: "Tab through gaps",
-                desc: "Inside a formula, the tab key moves to the next empty {} or [], the next cell of a matrix or align block, or out of the bracket, instead of indenting.",
-                render: (setting) => this._configureTabThroughGapsToggle(setting),
-            },
-            {
-                name: "Slash makes a fraction",
-                desc: "Inside a formula, typing a double slash turns the number, word or bracket group before it into the numerator of a fraction and leaves you typing the denominator.",
-                render: (setting) => this._configureSlashFractionToggle(setting),
+                type: "group",
+                heading: "Formula typing aids",
+                items: [
+                    {
+                        name: "Auto-close dollars",
+                        desc: "A $ followed by a space gives an empty formula to type in (any content, numbers included). Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block. A plain $5 and code are left alone.",
+                        render: (setting) => this._configureAutoCloseDollarToggle(setting),
+                    },
+                    {
+                        name: "Tab through gaps",
+                        desc: "Inside a formula, the tab key moves to the next empty {} or [], the next cell of a matrix or align block, or out of the bracket, instead of indenting.",
+                        render: (setting) => this._configureTabThroughGapsToggle(setting),
+                    },
+                    {
+                        name: "Slash makes a fraction",
+                        desc: "Inside a formula, typing a double slash turns the number, word or bracket group before it into the numerator of a fraction and leaves you typing the denominator.",
+                        render: (setting) => this._configureSlashFractionToggle(setting),
+                    },
+                ],
             },
             {
                 name: "Maxima converter (beta)",
@@ -113,6 +119,11 @@ export class AutoMathSettingsTab extends PluginSettingTab {
         this._configureCreateOpenButton(new Setting(containerEl));
         this._configureDebugToggle(new Setting(containerEl));
         this._configureSmartLimitsToggle(new Setting(containerEl));
+        this._configureExpandOnSpaceToggle(new Setting(containerEl));
+        new Setting(containerEl).setName("Formula typing aids").setHeading();
+        this._configureAutoCloseDollarToggle(new Setting(containerEl));
+        this._configureTabThroughGapsToggle(new Setting(containerEl));
+        this._configureSlashFractionToggle(new Setting(containerEl));
         this._configureMaximaConverterToggle(new Setting(containerEl));
         this._configurePolyLongDivisionToggle(new Setting(containerEl));
 
@@ -229,7 +240,7 @@ export class AutoMathSettingsTab extends PluginSettingTab {
         setting
             .setName("Auto-close dollars")
             .setDesc(
-                "A single $ starts a formula: the closing $ is added after the first character, and a $ followed by a space gives an empty formula. Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block. Code is left alone."
+                "A $ followed by a space gives an empty formula to type in (any content, numbers included). Typing $ at the end steps over the closing one. $$ and a space on an empty line opens a display block. A plain $5 and code are left alone."
             )
             .addToggle((t) =>
                 t

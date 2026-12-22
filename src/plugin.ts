@@ -2,7 +2,7 @@ import { Plugin, Notice, Editor, TFile } from "obsidian";
 import type { EventRef } from "obsidian";
 import type { Rule, MathContext, AutoMathSettings } from "./types";
 import { DEFAULT_RULES } from "./rules";
-import { DEFAULT_SETTINGS, SMART_LIMIT_OPERATORS } from "./constants";
+import { DEFAULT_SETTINGS, FRESH_INSTALL_SETTINGS, SMART_LIMIT_OPERATORS } from "./constants";
 import { normalizeText, parsePolyLongDivCall } from "./utils";
 import { dollarEdit, insideCode, openInlineStart } from "./dollar";
 import { insideText, slashFraction } from "./slash";
@@ -830,6 +830,8 @@ export default class AutoMathPlugin extends Plugin {
 
         this.settings = {
             ...DEFAULT_SETTINGS,
+            // no saved settings at all: a new install
+            ...(data === null ? FRESH_INSTALL_SETTINGS : {}),
             ...(data ?? {}),
         };
 

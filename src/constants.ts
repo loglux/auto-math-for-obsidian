@@ -28,11 +28,21 @@ export const DEFAULT_SETTINGS: AutoMathSettings = {
     debug: false,
     smartLimits: false, // disabled by default - enable in settings if needed
     expandOnSpace: false, // off by default - expand as soon as the trigger is typed
-    autoCloseDollar: false, // off by default - the user types both dollars
-    tabThroughGaps: false, // off by default - Tab keeps indenting
-    slashFraction: false, // off by default - // stays as typed
+    autoCloseDollar: false, // off after an update; a fresh install turns it on (FRESH_INSTALL_SETTINGS)
+    tabThroughGaps: false, // off after an update; a fresh install turns it on
+    slashFraction: false, // off after an update; a fresh install turns it on
     maxScanLines: 50, // maximum lines to scan for multiline $$...$$ blocks
     enableMaximaConverter: false, // experimental - off by default
     enablePolyLongDivision: false, // experimental - off by default
     userRulesJson: "[]",
+};
+
+/**
+ * The typing aids are on for a new install (no saved settings yet), so that they can be found, and stay off for
+ * anyone who updates, so that nothing changes under their hands.
+ */
+export const FRESH_INSTALL_SETTINGS: Partial<AutoMathSettings> = {
+    autoCloseDollar: true,
+    tabThroughGaps: true,
+    slashFraction: true,
 };

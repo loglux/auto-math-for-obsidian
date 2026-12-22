@@ -254,13 +254,14 @@ try {
 		await new Promise((r) => setTimeout(r, 600));
 		const text = app.setting.activeTab?.containerEl?.textContent ?? "";
 		app.setting.close();
-		return JSON.stringify({ expandOnSpace: text.includes("Expand on space"), autoCloseDollar: text.includes("Auto-close dollars"), tabThroughGaps: text.includes("Tab through gaps"), slashFraction: text.includes("Slash makes a fraction"), smartLimits: text.includes("Smart limits"), editor: text.includes("Custom rules editor") });
+		return JSON.stringify({ expandOnSpace: text.includes("Expand on space"), autoCloseDollar: text.includes("Auto-close dollars"), tabThroughGaps: text.includes("Tab through gaps"), slashFraction: text.includes("Slash makes a fraction"), aidsHeading: text.includes("Formula typing aids"), smartLimits: text.includes("Smart limits"), editor: text.includes("Custom rules editor") });
 	})()`);
 	const t = JSON.parse(tab);
 	check('settings tab shows Expand on space', t.expandOnSpace, tab);
 	check('settings tab shows Auto-close dollars', t.autoCloseDollar, tab);
 	check('settings tab shows Tab through gaps', t.tabThroughGaps, tab);
 	check('settings tab shows Slash makes a fraction', t.slashFraction, tab);
+	check('settings tab groups the aids under a heading', t.aidsHeading, tab);
 	check('settings tab shows the rules editor', t.editor && t.smartLimits, tab);
 } catch (e) {
 	check('script ran without errors', false, String(e));

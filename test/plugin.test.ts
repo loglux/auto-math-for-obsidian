@@ -550,3 +550,41 @@ describe("_onEditorChange with a composing keyboard", () => {
         expect(slash.restarts()).toBe(1);
     });
 });
+
+describe("loadSettings / typing aids by default", () => {
+    async function load(saved: unknown): Promise<AutoMathPlugin> {
+        const plugin = new AutoMathPlugin();
+        plugin.loadData = async () => saved;
+        await plugin.loadSettings();
+        return plugin;
+    }
+
+    it("turns the typing aids on for a new install (no saved settings)", async () => {
+        const plugin = await load(null);
+        expect(plugin.settings.autoCloseDollar).toBe(true);
+        expect(plugin.settings.tabThroughGaps).toBe(true);
+        expect(plugin.settings.slashFraction).toBe(true);
+        // what changes typing habits or is experimental stays off
+        expect(plugin.settings.expandOnSpace).toBe(false);
+        expect(plugin.settings.smartLimits).toBe(false);
+        expect(plugin.settings.enableMaximaConverter).toBe(false);
+        expect(plugin.settings.enablePolyLongDivision).toBe(false);
+    });
+
+    it("leaves them off for someone who updates from a version that did not have them", async () => {
+        const plugin = await load({ enabled: true, rulesPath: "rules.json", smartLimits: true });
+        expect(plugin.settings.autoCloseDollar).toBe(false);
+        expect(plugin.settings.tabThroughGaps).toBe(false);
+        expect(plugin.settings.slashFraction).toBe(false);
+        expect(plugin.settings.smartLimits).toBe(true);
+    });
+
+    it("keeps what the user chose, on or off", async () => {
+        const off = await load({ autoCloseDollar: false, tabThroughGaps: false, slashFraction: false });
+        expect(off.settings.autoCloseDollar).toBe(false);
+        expect(off.settings.tabThroughGaps).toBe(false);
+        const on = await load({ autoCloseDollar: true });
+        expect(on.settings.autoCloseDollar).toBe(true);
+        expect(on.settings.slashFraction).toBe(false);
+    });
+});
