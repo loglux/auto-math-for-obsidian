@@ -6,5 +6,6 @@
 	"description": "Auto-expands LaTeX snippets. External rules with live reload, Custom Rules Editor, and default math pack.",
 	"author": "Vladislav Sorokin",
 	"authorUrl": "https://www.github.com/loglux",
+	"fundingUrl": "https://github.com/sponsors/loglux",
 	"isDesktopOnly": false
 }
